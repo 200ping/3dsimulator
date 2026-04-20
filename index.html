@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EMC-3D | 電子軌道3Dシミュレーター</title>
+    <!-- モダンなフォント -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="src/style.css">
+    
+    <!-- Three.js (ESモジュールによるCORSエラー回避のため直接読み込み) -->
+    <script src="https://unpkg.com/three@0.136.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.136.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- 物理エンジンとデータ -->
+    <script src="src/physics/ElementData.js"></script>
+    <script src="src/physics/PhysicsEngine.js"></script>
+</head>
+<body class="dark-theme">
+    <div id="app">
+        <!-- 左サイドパネル：シミュレーション設定 -->
+        <aside id="sidebar-left" class="panel glass-panel">
+            <!-- ページ切替タブ -->
+            <div class="page-tabs">
+                <a href="index.html" class="page-tab active">🔬 3Dシミュレーション</a>
+                <a href="validation.html" class="page-tab">📊 モデル精度検証</a>
+            </div>
+            <div class="panel-header">
+                <h2>EMC-3D</h2>
+                <p>電子軌道モンテカルロ シミュレーター</p>
+            </div>
+            
+            <fieldset class="control-group">
+                <legend>ターゲット固体・元素</legend>
+                <div class="flex-row">
+                    <button id="btn-select-element" class="btn primary">元素選択</button>
+                    <div id="selected-element-badge">
+                        <span id="selected-element-symbol">Al</span>
+                        <span id="selected-element-z">Z=13</span>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>電子ビーム入射パラメータ</legend>
+                
+                <div class="slider-container">
+                    <label>入射電子数 <span><span id="val-electrons">100</span> 個</span></label>
+                    <input type="range" id="input-electrons" min="1" max="1000" value="100">
+                </div>
+                
+                <div class="slider-container">
+                    <label>入射エネルギー <span><span id="val-energy">10</span> keV</span></label>
+                    <input type="range" id="input-energy" min="1" max="100" value="10" step="1">
+                </div>
+                
+                <div class="slider-container">
+                    <label>入射角度 <span><span id="val-angle">0</span>°</span></label>
+                    <input type="range" id="input-angle" min="0" max="89" value="0">
+                </div>
+                
+                <div class="slider-container">
+                    <label>ビーム半径 <span><span id="val-radius">30</span> nm</span></label>
+                    <input type="range" id="input-radius" min="0" max="100" value="30">
+                </div>
+
+                <div class="toggle-container">
+                    <label>広がり分布</label>
+                    <select id="input-distribution">
+                        <option value="uniform">一様分布</option>
+                        <option value="gaussian">正規分布</option>
+                    </select>
+                </div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>固体のサイズ・表示設定</legend>
+                
+                <div class="slider-container">
+                    <label>幅 (X方向) <span><span id="val-width">2000</span> nm</span></label>
+                    <input type="range" id="input-width" min="100" max="10000" value="2000" step="100">
+                </div>
+                
+                <div class="slider-container">
+                    <label>高さ (Y方向) <span><span id="val-height">2000</span> nm</span></label>
+                    <input type="range" id="input-height" min="100" max="10000" value="2000" step="100">
+                </div>
+                
+                <div class="slider-container">
+                    <label>厚さ (Z深さ) <span><span id="val-thickness">1300</span> nm</span></label>
+                    <input type="range" id="input-thickness" min="10" max="5000" value="1300" step="10">
+                </div>
+                
+                <div class="slider-container">
+                    <label>分割数 (計算精度) <span><span id="val-divisions">50</span></span></label>
+                    <input type="range" id="input-divisions" min="10" max="200" value="50">
+                    <small>阻止能の計算分割ステップに影響</small>
+                </div>
+            </fieldset>
+            
+            <div class="action-buttons">
+                <button id="btn-start" class="btn accent glow">▶ シミュレーション開始</button>
+            </div>
+        </aside>
+
+        <!-- メイン3D描画領域 -->
+        <main id="renderer-container" style="position: relative;">
+            <!-- 軸と色の凡例レイヤー -->
+            <div class="axis-legend glass-panel" style="position: absolute; top: 15px; left: 15px; padding: 12px; border-radius: 8px; z-index: 10; font-size: 0.85em; width: auto; pointer-events: none; border-right: none;">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #fff;">空間軸 (Axis)</div>
+                <div style="color: #ff6b6b; margin-bottom: 2px;">■ X軸(赤): 幅・水平</div>
+                <div style="color: #6b8dff; margin-bottom: 2px;">■ Z軸(青): 平面縦・奥行</div>
+                <div style="color: #6bff6b; margin-bottom: 8px;">■ Y軸(緑): 侵入深さ(下)</div>
+                <div style="font-weight: bold; margin-bottom: 4px; color: #fff; margin-top:10px;">エネルギー・領域カラー</div>
+                <div style="display:flex; align-items:center; gap: 6px; margin-bottom: 2px;"><span style="color:#aaa; font-size:0.8em; min-width:35px;">内部:</span> <div style="flex-grow:1; background: linear-gradient(to right, #0033ff, #ff3333); height: 6px; border-radius:3px;"></div></div>
+                <div style="display:flex; justify-content: space-between; font-size:0.75em; color: #ccc;"><span>高E (左)</span><span>低E (右)</span></div>
+                <div style="display:flex; align-items:center; gap: 6px; margin-bottom: 2px; margin-top: 4px;"><span style="color:#aaa; font-size:0.8em; min-width:35px;">外部:</span> <div style="flex-grow:1; background: #ffff00; height: 6px; border-radius:3px;"></div></div>
+                <div style="display:flex; justify-content: space-between; font-size:0.75em; color: #ccc;"><span>はみ出た線分 (黄)</span></div>
+            </div>
+
+            <div id="periodic-table-modal" class="modal hidden">
+                <div class="modal-content glass-panel">
+                    <h3>元素を選択してください</h3>
+                    <div id="periodic-grid" class="periodic-grid"></div>
+                    <button id="btn-close-modal" class="btn default">キャンセル</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 右サイドパネル：リアルタイム・統計結果 -->
+        <aside id="sidebar-right" class="panel glass-panel hidden">
+            <div class="panel-header">
+                <h2>解析結果</h2>
+            </div>
+            
+            <div class="stats-card">
+                <div class="stat-item">
+                    <span class="stat-label">計算時間</span>
+                    <span class="stat-value" id="stat-time">00:00.0s</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">完了軌道数</span>
+                    <span class="stat-value"><span id="stat-current-run">0</span> / <span id="stat-total-run">100</span></span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">後方散乱係数 (&eta;)</span>
+                    <span class="stat-value" id="stat-eta">0.00 %</span>
+                </div>
+            </div>
+
+            <fieldset class="control-group">
+                <legend>表示コントロール</legend>
+                
+                <div class="toggle-container">
+                    <label>カメラ視点切替</label>
+                    <select id="view-mode">
+                        <option value="3d">空間表示 (3D)</option>
+                        <option value="xz">2D表示 (x-z 平面断面)</option>
+                        <option value="xy">2D表示 (x-y 入射面)</option>
+                    </select>
+                </div>
+                <div class="checkbox-container">
+                    <input type="checkbox" id="toggle-grid" checked>
+                    <label for="toggle-grid">目盛り・グリッド表示</label>
+                </div>
+                <div class="checkbox-container">
+                    <input type="checkbox" id="toggle-incident-pos" checked>
+                    <label for="toggle-incident-pos">入射ビームと開始位置(赤)を表示</label>
+                </div>
+            </fieldset>
+
+            <div class="action-buttons vertical">
+                <button id="btn-reset-view" class="btn secondary">表示リセット</button>
+                <button id="btn-csv" class="btn default outline">CSVデータ出力</button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- メインスクリプト -->
+    <script src="src/main.js"></script>
+</body>
+</html>

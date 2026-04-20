@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EMC-3D | モデル精度検証</title>
+    <link rel="stylesheet" href="src/validation-style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Sidebar -->
+        <aside class="panel glass-panel" id="sidebar-validation">
+            <!-- ページ切替タブ（3Dと同じ位置） -->
+            <div class="page-tabs">
+                <a href="index.html" class="page-tab">🔬 3Dシミュレーション</a>
+                <a href="validation.html" class="page-tab active">📊 モデル精度検証</a>
+            </div>
+            <div class="panel-header">
+                <h2>モデル精度検証</h2>
+                <p>実験データとの比較シミュレーション</p>
+            </div>
+
+            <fieldset class="control-group">
+                <legend>検証項目</legend>
+                <div class="toggle-container">
+                    <select id="validation-mode">
+                        <option value="fig3">後方散乱係数のエネルギー依存性</option>
+                        <option value="fig4">後方散乱電子のエネルギースペクトル分布</option>
+                    </select>
+                </div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>比較する元素</legend>
+                <button class="btn primary" id="btn-open-pt" style="width:100%">
+                    🔬 周期表から元素を選択
+                </button>
+                <div id="selected-tags"></div>
+            </fieldset>
+
+            <fieldset class="control-group">
+                <legend>計算設定</legend>
+                <div class="slider-container">
+                    <label>シミュレーション電子数 <span><span id="electrons-display">10000</span></span></label>
+                    <input type="range" id="param-electrons" min="1000" max="50000" step="1000" value="10000">
+                </div>
+            </fieldset>
+
+            <div class="stats-card">
+                <div class="stat-item">
+                    <span class="stat-label">計算状況</span>
+                    <span class="stat-value" id="status-display">待機中</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">進捗割合</span>
+                    <span class="stat-value" id="progress-display">0%</span>
+                </div>
+            </div>
+
+            <div class="action-buttons vertical">
+                <button class="btn accent glow" id="btn-run">▶ シミュレーション開始</button>
+                <button class="btn primary" id="btn-export" disabled>↓ 結果をCSVで保存</button>
+            </div>
+        </aside>
+
+        <!-- Main Chart Area -->
+        <main id="chart-container">
+            <canvas id="chartCanvas"></canvas>
+        </main>
+    </div>
+
+    <!-- 周期表モーダル -->
+    <div id="pt-modal-overlay" class="modal-overlay">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h3>元素を選択（実験データのある元素のみ）</h3>
+                <div class="modal-header-right">
+                    <span class="selected-counter"><span id="selected-count">4</span>/8 選択中</span>
+                    <button class="btn-icon" id="btn-close-pt">✕</button>
+                </div>
+            </div>
+            <div id="periodic-table-grid" class="periodic-table-grid"></div>
+            <div class="modal-footer">
+                <button class="btn-mini" id="btn-preset-default">デフォルト4元素 (Al,Cu,Ag,Au)</button>
+                <button class="btn-mini" id="btn-clear-elements">すべてクリア</button>
+                <div style="flex:1"></div>
+                <button class="btn accent" id="btn-close-pt-done" onclick="document.getElementById('pt-modal-overlay').classList.remove('visible')">完了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共有物理エンジン -->
+    <script src="src/physics/ElementData.js"></script>
+    <script src="src/physics/PhysicsEngine.js"></script>
+    <script src="src/validation-app.js"></script>
+</body>
+</html>
